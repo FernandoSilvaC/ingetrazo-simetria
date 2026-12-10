@@ -1,0 +1,21 @@
+id = "simetria"
+version = "1.1.0"
+author = "SEU NOME"
+author_url = "https://github.com/SEU_USUARIO"
+license = "MIT"
+repository = "https://github.com/SEU_USUARIO/ingetrazo-simetria"
+download = "https://github.com/SEU_USUARIO/ingetrazo-simetria/releases/download/v1.1.0/Simetria_IngeTrazo_v1.1.0.zip"
+sha256 = "ba3c3a5905c90d26a1ee2ead66764e2fde06bbd5354c06e3d7da47407efe8ca3"
+ingetrazo = "0.6.5"
+tags = ["productivity", "architecture"]
+screenshot = "simetria.webp"
+
+[name]
+pt = "Simetria"
+es = "Simetría"
+en = "Symmetry"
+
+[summary]
+pt = "Simetria ao vivo como o Symmetry do 3ds Max: arraste e gire o plano em tempo real (passo configurável), corte um lado e solde a costura. Funciona em geometria solta, grupos e componentes."
+es = "Simetría en vivo como Symmetry de 3ds Max: arrastra y gira el plano en tiempo real (paso configurable), corta un lado y suelda la costura. Funciona con geometría suelta, grupos y componentes."
+en = "Live symmetry like 3ds Max's Symmetry: drag and rotate the plane in real time (set rotation step), slice one side and weld the seam. Works on loose geometry, groups and components."
