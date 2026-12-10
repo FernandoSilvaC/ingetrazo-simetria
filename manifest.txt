@@ -1,4 +1,6 @@
 # simetria 1.1.0
+LEIA-ME.md
+LICENSE
 __init__.py
 barra.py
 config.py
