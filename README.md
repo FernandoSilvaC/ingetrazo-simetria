@@ -2,9 +2,8 @@
 
 **[Português](#português) · [English](#english)**
 
-Simetria ao vivo para o [IngeTrazo](https://github.com/ingelibre/ingetrazo),
-no estilo do modificador **Symmetry** do 3ds Max: você vê o resultado
-enquanto arrasta e gira o plano de simetria.
+Simetria ao vivo para o [IngeTrazo](https://github.com/ingelibre/ingetrazo):
+você vê o resultado enquanto arrasta e gira o plano de simetria.
 
 ![Gizmo da Simetria girando o plano](catalogo/simetria.webp)
 
@@ -120,8 +119,8 @@ Problemas e sugestões: abra uma *issue* neste repositório.
 
 ## English
 
-Live symmetry for [IngeTrazo](https://github.com/ingelibre/ingetrazo), like
-3ds Max's **Symmetry** modifier.
+Live symmetry for [IngeTrazo](https://github.com/ingelibre/ingetrazo): drag
+and rotate the mirror plane and see the result as you go.
 
 **Features**
 - Drag the plane to move it and a ring to rotate it, with a live result.

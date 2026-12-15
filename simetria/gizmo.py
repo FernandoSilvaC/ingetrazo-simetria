@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """A ferramenta interativa: o gizmo da Simetria.
 
 * Planos coloridos (um por eixo ativo): arraste para MOVER a simetria.
@@ -141,7 +141,7 @@ class SimetriaTool(Tool):
         viewport.update()
 
     def on_deactivate(self, viewport) -> None:
-        # Trocar de ferramenta também aplica (como no SketchUp).
+        # Trocar de ferramenta também aplica.
         self._finish(viewport, apply=True, switch=False)
 
     def _finish(self, viewport, apply: bool, switch: bool) -> None:

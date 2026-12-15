@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Alvos da Simetria (o que está selecionado) e a operação final, que vira
 um único passo de desfazer."""
 from __future__ import annotations

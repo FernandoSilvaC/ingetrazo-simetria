@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Preferências da Simetria (lembradas entre sessões)."""
 from __future__ import annotations
 

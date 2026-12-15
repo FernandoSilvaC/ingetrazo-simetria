@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Geometria da Simetria: cortar no plano, espelhar e soldar a costura.
 
 Tudo aqui é puro (não mexe na cena): recebe polígonos e devolve polígonos,

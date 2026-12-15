@@ -1,7 +1,7 @@
-# Simetria para IngeTrazo — v1.1.0
+# Simetria para IngeTrazo — v1.1.1
 
-Simetria ao vivo, como o modificador **Symmetry** do 3ds Max. O plano pode ser
-arrastado e girado em tempo real. Funciona em geometria solta, grupos e componentes.
+Simetria ao vivo: o plano pode ser arrastado e girado em tempo real, e o
+resultado aparece na hora. Funciona em geometria solta, grupos e componentes.
 
 ## Instalação
 1. No IngeTrazo: **Extensões ▸ Abrir pasta de extensões**.

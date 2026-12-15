@@ -1,4 +1,4 @@
-# simetria 1.1.0
+# simetria 1.1.1
 LEIA-ME.md
 LICENSE
 __init__.py

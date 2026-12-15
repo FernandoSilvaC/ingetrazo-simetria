@@ -1,6 +1,6 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-"""Simetria para IngeTrazo — simetria ao vivo com gizmo, no estilo do
-modificador Symmetry do 3ds Max.
+# SPDX-License-Identifier: MIT
+"""Simetria para IngeTrazo — simetria ao vivo com gizmo: o plano é
+arrastado e girado e o resultado aparece na hora.
 
 Selecione faces/arestas soltas, grupos ou componentes e use
 Extensões ▸ Simetria ▸ Simetria X / Y / Z (ou o botão direito ▸ Simetria).
@@ -17,7 +17,7 @@ import os
 from functools import partial
 from pathlib import Path
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 log = logging.getLogger("ingetrazo.plugins.simetria")
 _HERE = Path(__file__).resolve().parent
@@ -106,7 +106,7 @@ def _about(app) -> None:
     QMessageBox.information(
         app.window, "Simetria",
         f"Simetria {__version__}\n\n"
-        "Simetria ao vivo com gizmo (estilo Symmetry do 3ds Max).\n\n"
+        "Simetria ao vivo com gizmo.\n\n"
         "Arraste PLANO = mover · ANEL = girar (Shift = livre)\n"
         "X / Y / Z = eixos · C = corte · F = inverte lado · R = zera rotação\n"
         "ENTER = aplicar · ESC = cancelar\n\n"

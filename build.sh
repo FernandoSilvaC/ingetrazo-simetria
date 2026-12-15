@@ -10,7 +10,7 @@ cat > simetria/extension.json <<J
   "id": "simetria",
   "name": "Simetria",
   "version": "$VER",
-  "summary": "Simetria ao vivo como o modificador Symmetry do 3ds Max: plano arrastável e girável, corte e solda da costura.",
+  "summary": "Simetria ao vivo: plano arrastável e girável, corte de um lado e solda da costura.",
   "ingetrazo": "0.6.5"
 }
 J

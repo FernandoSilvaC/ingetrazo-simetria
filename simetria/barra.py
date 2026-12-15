@@ -1,4 +1,5 @@
-"""Barra de ferramentas «Simetria» (como a toolbar do plugin no SketchUp).
+# SPDX-License-Identifier: MIT
+"""Barra de ferramentas «Simetria».
 
 Os ícones são desenhados em código, então não há arquivos de imagem a
 instalar. A barra tem um ``objectName`` fixo para que o IngeTrazo lembre
