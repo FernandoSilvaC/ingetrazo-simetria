@@ -1,4 +1,4 @@
-﻿# build.ps1 — gera manifest.txt, extension.json e Simetria_IngeTrazo_v<VERSÃO>.zip (Windows).
+﻿# build.ps1 — gera extension.json e Simetria_IngeTrazo_v<VERSÃO>.zip (Windows).
 # Uso: clique direito ▸ "Executar com o PowerShell", ou no terminal do VS Code:
 #   powershell -ExecutionPolicy Bypass -File .\build.ps1
 # A versão vem de __version__ em simetria/__init__.py: mude lá a cada versão nova.
@@ -64,8 +64,7 @@ Write-Text 'simetria/extension.json' @"
 
 "@
 
-$files = Get-RelFiles 'simetria' | Where-Object { $_ -ne 'manifest.txt' -and $_ -ne 'extension.json' }
-Write-Text 'simetria/manifest.txt' (((@("# simetria $ver") + $files) -join "`n") + "`n")
+Remove-Item -LiteralPath (Join-Path $PSScriptRoot 'simetria/manifest.txt') -ErrorAction SilentlyContinue
 
 Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'Simetria_IngeTrazo_v*.zip' | Remove-Item
 New-Zip "Simetria_IngeTrazo_v$ver.zip" @('simetria')

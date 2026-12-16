@@ -18,7 +18,6 @@ tem os botões Aplicar e Cancelar. «Simetria…» abre a janela de opções
 from __future__ import annotations
 
 import logging
-import os
 from functools import partial
 from pathlib import Path
 
@@ -26,44 +25,6 @@ __version__ = "1.2.0"
 
 log = logging.getLogger("ingetrazo.plugins.simetria")
 _HERE = Path(__file__).resolve().parent
-
-
-def _cleanup_old_files() -> None:
-    """Apaga arquivos de versões antigas que não fazem parte desta (lista
-    em ``manifest.txt``) — para quem atualiza copiando a pasta por cima."""
-    manifest = _HERE / "manifest.txt"
-    if not manifest.is_file():
-        return
-    try:
-        lines = manifest.read_text(encoding="utf-8").splitlines()
-        # Só limpa com o manifesto desta mesma versão (um manifesto velho
-        # apagaria arquivos novos).
-        if not lines or lines[0].strip() != f"# simetria {__version__}":
-            return
-        keep = {(_HERE / line.strip()).resolve()
-                for line in lines[1:] if line.strip()}
-        keep |= {manifest.resolve(), (_HERE / "extension.json").resolve(),
-                 (_HERE / ".disabled").resolve()}
-        for root, dirs, files in os.walk(_HERE, topdown=False):
-            rp = Path(root)
-            if "__pycache__" in rp.parts:
-                continue
-            for name in files:
-                f = (rp / name).resolve()
-                if f not in keep:
-                    try:
-                        f.unlink()
-                        log.info("Simetria: removido arquivo antigo %s", f)
-                    except OSError:
-                        pass
-            if rp != _HERE and rp.name != "__pycache__":
-                try:
-                    if not any(rp.iterdir()):
-                        rp.rmdir()
-                except OSError:
-                    pass
-    except Exception:  # noqa: BLE001 - limpeza nunca impede o carregamento
-        log.exception("Simetria: falha ao limpar arquivos antigos")
 
 
 def start(app, axes=None, plane=None, keep_pos=None, slice_=None) -> None:
@@ -256,7 +217,6 @@ _BAR = None
 
 def setup(app) -> None:
     global _BAR
-    _cleanup_old_files()
     sub = app.add_menu("Simetria")
     _fill_menu(app, sub)
     from PySide6.QtCore import QTimer

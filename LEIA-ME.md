@@ -9,10 +9,9 @@ resultado aparece na hora. Funciona em geometria solta, grupos e componentes.
    Ou use **Extensões ▸ Gerenciar extensões… ▸ Fontes** e aponte para o zip/pasta.
 3. Reinicie o IngeTrazo. Aparece o menu **Simetria**.
 
-**Atualizar:** pelo gerenciador, a pasta antiga é substituída por inteiro. Se você
-copiar a nova pasta por cima da antiga, a extensão apaga sozinha, ao carregar, os
-arquivos que não fazem parte da versão nova (`manifest.txt`). A versão aparece em
-**Simetria ▸ Sobre**.
+**Atualizar:** pelo gerenciador, a pasta antiga é substituída por inteiro. Se for
+atualizar à mão, **apague a pasta `simetria` antiga** antes de copiar a nova. A versão
+aparece em **Simetria ▸ Sobre**.
 
 ## Uso
 Selecione faces/arestas soltas, grupos ou componentes, depois **Simetria ▸ Simetria X/Y/Z**

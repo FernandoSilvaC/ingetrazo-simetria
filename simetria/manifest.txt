@@ -1,9 +1,0 @@
-# simetria 1.2.0
-LEIA-ME.md
-LICENSE
-__init__.py
-barra.py
-config.py
-geometria.py
-gizmo.py
-operacao.py

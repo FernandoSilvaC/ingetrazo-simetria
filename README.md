@@ -106,7 +106,7 @@ versão anterior. A versão instalada aparece em **Simetria ▸ Sobre**.
 
 ```
 simetria/
-  __init__.py    setup(app): menu, clique direito, barra e limpeza de versões antigas
+  __init__.py    setup(app): menu, clique direito e barra
   barra.py       barra de ferramentas (ícones desenhados em código)
   gizmo.py       ferramenta interativa (plano, anéis, teclas, valores digitados)
   geometria.py   corte por plano, espelhamento e solda da costura
@@ -114,8 +114,8 @@ simetria/
   config.py      preferências (passo de rotação, corte, últimos eixos)
 ```
 
-Para gerar o zip da release, rode `./build.sh`. Ele cria o `manifest.txt` e o
-`extension.json` e empacota a pasta `simetria/` em
+Para gerar o zip da release, rode `./build.sh`. Ele cria o `extension.json` e
+empacota a pasta `simetria/` em
 `Simetria_IngeTrazo_v<versão>.zip`. A versão vem de `__version__` em
 `simetria/__init__.py`.
 
