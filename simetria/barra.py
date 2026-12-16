@@ -117,7 +117,52 @@ def cut_icon() -> QIcon:
     return QIcon(pm)
 
 
-def build(app, start, set_step, ask_step, about, version):
+def dialog_icon() -> QIcon:
+    """Simetria…: o plano com as três cores e um «…» de opções."""
+    pm, p = _canvas()
+    _halves(p, True)
+    _plane(p, AXIS_COLOR["x"], True)
+    p.setPen(Qt.NoPen)
+    for i, ax in enumerate("xyz"):
+        p.setBrush(AXIS_COLOR[ax])
+        p.drawEllipse(QRectF(30 + i * 11, 50, 9, 9))
+    p.end()
+    return QIcon(pm)
+
+
+def apply_icon() -> QIcon:
+    """Aplicar: as duas metades unidas (losango azul) com um ✓ verde."""
+    pm, p = _canvas()
+    p.setPen(QPen(QColor(30, 70, 150), 2.5))
+    p.setBrush(QColor(70, 130, 230))
+    p.drawPolygon(QPolygonF([QPointF(30, 4), QPointF(56, 30),
+                             QPointF(30, 56), QPointF(4, 30)]))
+    pen = QPen(QColor(255, 255, 255), 3, Qt.DashLine)
+    p.setPen(pen)
+    p.drawLine(QPointF(30, 8), QPointF(30, 52))
+    pen = QPen(QColor(30, 150, 60), 8)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
+    p.drawPolyline(QPolygonF([QPointF(34, 48), QPointF(44, 58), QPointF(60, 36)]))
+    p.end()
+    return QIcon(pm)
+
+
+def cancel_icon() -> QIcon:
+    """Cancelar: X vermelho."""
+    pm, p = _canvas()
+    pen = QPen(QColor(205, 35, 35), 11)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    p.drawLine(QPointF(14, 14), QPointF(50, 50))
+    p.drawLine(QPointF(50, 14), QPointF(14, 50))
+    p.end()
+    return QIcon(pm)
+
+
+def build(app, start, set_step, ask_step, about, version, dialog=None,
+          finish=None):
     """Cria a barra na janela do IngeTrazo; ``None`` se não houver janela."""
     from . import config
     window = getattr(app, "window", None)
@@ -129,6 +174,14 @@ def build(app, start, set_step, ask_step, about, version):
 
     bar = QToolBar("Simetria", window)
     bar.setObjectName(OBJECT_NAME)
+
+    if dialog is not None:
+        dlg = QAction(dialog_icon(), "Simetria…", bar)
+        dlg.setToolTip("Simetria… — escolha eixos, posição do plano, corte "
+                       "e lado mantido")
+        dlg.setStatusTip(dlg.toolTip())
+        dlg.triggered.connect(later(partial(dialog, app)))
+        bar.addAction(dlg)
 
     for ax in ("x", "y", "z"):
         act = QAction(axis_icon(ax), f"Simetria {ax.upper()}", bar)
@@ -144,6 +197,22 @@ def build(app, start, set_step, ask_step, about, version):
     last.triggered.connect(later(partial(start, app, None)))
     bar.addAction(last)
     bar.addSeparator()
+
+    done_acts = []
+    if finish is not None:
+        ok = QAction(apply_icon(), "Aplicar simetria", bar)
+        ok.setToolTip("Aplicar: une as metades em UMA geometria, com a "
+                      "costura soldada (Enter)")
+        ok.triggered.connect(later(partial(finish, app, True)))
+        no = QAction(cancel_icon(), "Cancelar simetria", bar)
+        no.setToolTip("Cancelar: fecha o gizmo e devolve o original (Esc)")
+        no.triggered.connect(later(partial(finish, app, False)))
+        for a in (ok, no):
+            a.setStatusTip(a.toolTip())
+            a.setEnabled(False)
+            bar.addAction(a)
+            done_acts.append(a)
+        bar.addSeparator()
 
     cut = QAction(cut_icon(), "Cortar (manter só um lado)", bar)
     cut.setCheckable(True)
@@ -172,6 +241,11 @@ def build(app, start, set_step, ask_step, about, version):
     step_btn.setMenu(menu)
 
     def sync():
+        from . import gizmo
+        tool = gizmo.ACTIVE
+        open_ = tool is not None and tool.is_open
+        for a in done_acts:
+            a.setEnabled(open_)
         step_btn.setText(f"↻ {config.step_label()}")
         cut.blockSignals(True)
         cut.setChecked(config.slice_default())

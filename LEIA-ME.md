@@ -1,4 +1,4 @@
-# Simetria para IngeTrazo — v1.1.1
+# Simetria para IngeTrazo — v1.2.0
 
 Simetria ao vivo: o plano pode ser arrastado e girado em tempo real, e o
 resultado aparece na hora. Funciona em geometria solta, grupos e componentes.
@@ -16,7 +16,8 @@ arquivos que não fazem parte da versão nova (`manifest.txt`). A versão aparec
 
 ## Uso
 Selecione faces/arestas soltas, grupos ou componentes, depois **Simetria ▸ Simetria X/Y/Z**
-(ou clique direito ▸ Simetria).
+(ou clique direito ▸ Simetria). **Simetria…** abre a janela de opções: eixos, posição
+inicial do plano (centro, mínimo, máximo, origem do objeto), corte e lado mantido.
 
 | Ação | Como |
 |---|---|
@@ -26,10 +27,11 @@ Selecione faces/arestas soltas, grupos ou componentes, depois **Simetria ▸ Sim
 | Valor exato | digite e Enter: distância (ao mover) ou graus (ao girar) |
 | Ligar/desligar eixos | **X**, **Y**, **Z** |
 | Cortar (manter um lado) | **C** |
-| Trocar o lado mantido | **F** |
+| Trocar o lado mantido | **F** (todos) ou botão direito ▸ Inverter lado X/Y/Z |
 | Zerar rotação | **R** |
-| Aplicar | **Enter** ou trocar de ferramenta |
-| Cancelar | **Esc** (durante um arrasto, desfaz só o arrasto) |
+| Todas as opções | **botão direito** com o gizmo aberto |
+| Aplicar | **Enter**, botão **Aplicar** da barra ou trocar de ferramenta |
+| Cancelar | **Esc** ou botão **Cancelar** da barra (Esc durante um arrasto desfaz só o arrasto) |
 
 Passo de rotação: **Simetria ▸ Passo de rotação** (1°, 5°, 10°, 15°, 30°, 45°, 90°,
 Livre ou outro valor). O padrão é 5°.

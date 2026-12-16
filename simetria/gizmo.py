@@ -7,8 +7,10 @@
 * Digite um valor e Enter depois de arrastar: distância ou ângulo exato.
 * X / Y / Z liga e desliga eixos, C liga/desliga o corte, F inverte o lado,
   R zera a rotação.
+* Botão direito: menu com tudo isso, inverter lado por eixo, centralizar
+  e mover o plano para o mínimo/máximo, aplicar e cancelar.
 * Enter aplica: as metades viram UMA geometria, com a costura soldada.
-  Esc cancela e devolve o original.
+  Esc cancela e devolve o original. A barra também tem Aplicar/Cancelar.
 
 Fica num submódulo de propósito: o IngeTrazo só põe no menu as classes
 ``Tool`` definidas no próprio arquivo do plugin, e esta ferramenta é
@@ -35,6 +37,17 @@ RING_FACTOR = 1.5
 PICK_PX = 8.0
 #: Acima disso, a prévia só é recalculada ao soltar o mouse.
 HEAVY_FACES = 4000
+
+#: A ferramenta aberta agora (para a barra e o menu: Aplicar/Cancelar).
+ACTIVE = None
+
+
+def _sync_ui() -> None:
+    try:
+        from . import _sync_bar
+        _sync_bar()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def to_select_tool(viewport) -> None:
@@ -92,8 +105,15 @@ class SimetriaTool(Tool):
     wireframe_color = (0.12, 0.12, 0.12, 1.0)
     wireframe_depth_tested = True
 
-    def __init__(self, axes: str | None = None) -> None:
+    def __init__(self, axes: str | None = None, plane: int | None = None,
+                 keep_pos: bool | None = None,
+                 slice_: bool | None = None) -> None:
         self._init_axes = axes
+        self._init_plane = plane
+        self._init_keep = keep_pos
+        self._init_slice = slice_
+        self._lo = self._hi = None
+        self._obj_origin = None
         self.targets = None
         self.st = None
         self.sources = []
@@ -125,14 +145,22 @@ class SimetriaTool(Tool):
         lo, hi = t.bounds(scene)
         if lo is None:
             lo = hi = QVector3D(0, 0, 0)
-        centre = (lo + hi) * 0.5
+        self._lo, self._hi = QVector3D(lo), QVector3D(hi)
+        self._obj_origin = self._object_origin(t)
         self._size = max((hi - lo).length() * 0.5 * 0.8, 0.3)
         axes = self._init_axes or config.last_axes()
-        self.st = G.Settings(centre, active=axes, flip="",
-                             slice_=config.slice_default())
+        plane = 0 if self._init_plane is None else self._init_plane
+        keep = True if self._init_keep is None else self._init_keep
+        cut = (config.slice_default() if self._init_slice is None
+               else self._init_slice)
+        self.st = G.Settings(self._plane_point(plane), active=axes,
+                             flip="" if keep else axes, slice_=cut)
         config.set_last_axes(axes)
         self._hide = t.hide(scene)
         self._rebuild()
+        global ACTIVE
+        ACTIVE = self
+        _sync_ui()
         if t.skipped:
             viewport.flash_status(
                 f"Simetria: {t.skipped} objeto(s) ignorado(s) (bloqueados ou "
@@ -144,10 +172,43 @@ class SimetriaTool(Tool):
         # Trocar de ferramenta também aplica.
         self._finish(viewport, apply=True, switch=False)
 
+    @staticmethod
+    def _object_origin(t):
+        """A origem do objeto: a da instância, se for UM componente; senão
+        a origem do modelo."""
+        if len(t.groups) == 1 and not (t.faces or t.edges):
+            m = getattr(t.groups[0], "xform", None)
+            if m is not None:
+                try:
+                    return m.map(QVector3D(0, 0, 0))
+                except Exception:  # noqa: BLE001
+                    pass
+        return QVector3D(0, 0, 0)
+
+    def _plane_point(self, mode: int) -> QVector3D:
+        lo, hi = self._lo, self._hi
+        if lo is None:
+            return QVector3D(0, 0, 0)
+        if mode == 1:
+            return QVector3D(lo)
+        if mode == 2:
+            return QVector3D(hi)
+        if mode == 3:
+            return QVector3D(self._obj_origin or QVector3D(0, 0, 0))
+        return (lo + hi) * 0.5
+
+    @property
+    def is_open(self) -> bool:
+        return not self._done and self.st is not None
+
     def _finish(self, viewport, apply: bool, switch: bool) -> None:
+        global ACTIVE
         if self._done:
             return
         self._done = True
+        if ACTIVE is self:
+            ACTIVE = None
+        _sync_ui()
         scene = viewport.scene
         if self._hide is not None:
             self._hide.undo(scene)
@@ -165,7 +226,13 @@ class SimetriaTool(Tool):
         if hasattr(viewport, "notify_scene_changed"):
             viewport.notify_scene_changed()
         if switch:
-            QTimer.singleShot(0, lambda: to_select_tool(viewport))
+            QTimer.singleShot(0, lambda: self._leave(viewport))
+
+    def _leave(self, viewport) -> None:
+        # Só sai se ainda for a ferramenta ativa: um gizmo novo aberto
+        # nesse meio-tempo não pode ser fechado (e aplicado) por este.
+        if getattr(viewport, "active_tool", self) is self:
+            to_select_tool(viewport)
 
     # ---- prévia ---------------------------------------------------------------
     def _rebuild(self) -> None:
@@ -383,7 +450,7 @@ class SimetriaTool(Tool):
         if key in (Qt.Key_Return, Qt.Key_Enter):
             if getattr(viewport, "_value_buffer", ""):
                 return False
-            self._finish(viewport, apply=True, switch=True)
+            self.apply(viewport)
             return True
         if getattr(viewport, "_value_buffer", ""):
             return False             # digitando um valor ("20cm"…)
@@ -391,39 +458,133 @@ class SimetriaTool(Tool):
             return False
         letters = {Qt.Key_X: "x", Qt.Key_Y: "y", Qt.Key_Z: "z"}
         if key in letters:
-            a = letters[key]
-            act = self.st.active
-            new = "".join(b for b in "xyz" if (b != a and b in act) or
-                          (b == a and a not in act))
-            if not new:
-                viewport.flash_status("Simetria: pelo menos um eixo.", 2000)
-                return True
-            self.st.active = new
-            self.st.flip = "".join(b for b in self.st.flip if b in new)
-            config.set_last_axes(new)
+            self.toggle_axis(viewport, letters[key])
         elif key == Qt.Key_C:
-            self.st.slice = not self.st.slice
-            config.set_slice_default(self.st.slice)
-            try:
-                from . import _sync_bar
-                _sync_bar()
-            except Exception:  # noqa: BLE001
-                pass
-            viewport.flash_status("Corte: ligado" if self.st.slice
-                                  else "Corte: desligado", 2000)
+            self.toggle_slice(viewport)
         elif key == Qt.Key_F:
-            self.st.flip = "" if self.st.flip else self.st.active
-            viewport.flash_status("Lado mantido invertido.", 2000)
+            self.flip_all(viewport)
         elif key == Qt.Key_R:
-            self.st.axes = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0),
-                            "z": QVector3D(0, 0, 1)}
-            viewport.flash_status("Rotação zerada.", 2000)
+            self.reset_rotation(viewport)
         else:
             return False
+        return True
+
+    # ---- ações (teclas, menu do botão direito e barra) ------------------------
+    def _changed(self, viewport) -> None:
         self._rebuild()
         self.refresh_hint(viewport)
         viewport.update()
+
+    def toggle_axis(self, viewport, a: str) -> None:
+        act = self.st.active
+        new = "".join(b for b in "xyz" if (b != a and b in act) or
+                      (b == a and a not in act))
+        if not new:
+            viewport.flash_status("Simetria: pelo menos um eixo.", 2000)
+            return
+        self.st.active = new
+        self.st.flip = "".join(b for b in self.st.flip if b in new)
+        config.set_last_axes(new)
+        self._changed(viewport)
+
+    def toggle_slice(self, viewport) -> None:
+        self.st.slice = not self.st.slice
+        config.set_slice_default(self.st.slice)
+        _sync_ui()
+        viewport.flash_status("Corte: ligado" if self.st.slice
+                              else "Corte: desligado", 2000)
+        self._changed(viewport)
+
+    def flip_axis(self, viewport, a: str) -> None:
+        if a not in self.st.active:
+            return
+        if a in self.st.flip:
+            self.st.flip = self.st.flip.replace(a, "")
+        else:
+            self.st.flip = "".join(b for b in "xyz"
+                                   if b in self.st.flip or b == a)
+        lado = "negativo (−)" if a in self.st.flip else "positivo (+)"
+        viewport.flash_status(f"Lado {a.upper()} mantido: {lado}.", 2000)
+        self._changed(viewport)
+
+    def flip_all(self, viewport) -> None:
+        self.st.flip = "" if self.st.flip else self.st.active
+        viewport.flash_status("Lado mantido invertido.", 2000)
+        self._changed(viewport)
+
+    def reset_rotation(self, viewport) -> None:
+        self.st.axes = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0),
+                        "z": QVector3D(0, 0, 1)}
+        viewport.flash_status("Rotação zerada.", 2000)
+        self._changed(viewport)
+
+    def move_plane(self, viewport, mode: int) -> None:
+        """Leva o plano ao centro / mínimo / máximo / origem do objeto."""
+        self.st.origin = self._plane_point(mode)
+        self.last = None
+        viewport.flash_status(f"Plano: {config.PLANES[mode]}.", 2000)
+        self._changed(viewport)
+
+    def set_step(self, viewport, value: float) -> None:
+        config.set_rotation_step(value)
+        _sync_ui()
+        self.refresh_hint(viewport)
+
+    def apply(self, viewport) -> None:
+        self._finish(viewport, apply=True, switch=True)
+
+    def cancel(self, viewport) -> None:
+        self._finish(viewport, apply=False, switch=True)
+
+    # ---- menu do botão direito -------------------------------------------------
+    def context_menu(self, viewport, global_pos) -> bool:
+        """O menu da própria ferramenta (como o do gizmo no SketchUp)."""
+        if not self.is_open or self.drag is not None:
+            return False
+        from PySide6.QtWidgets import QMenu, QWidget
+        menu = QMenu(viewport) if isinstance(viewport, QWidget) else QMenu()
+        self.fill_menu(menu, viewport)
+        menu.exec(global_pos)
         return True
+
+    def fill_menu(self, menu, viewport) -> None:
+        def later(fn, *args):
+            return lambda *_a: QTimer.singleShot(0, lambda: fn(viewport, *args)
+                                                 if self.is_open else None)
+
+        for a in "xyz":
+            act = menu.addAction(f"Eixo {a.upper()}\t{a.upper()}",
+                                 later(self.toggle_axis, a))
+            act.setCheckable(True)
+            act.setChecked(a in self.st.active)
+        cut = menu.addAction("Cortar (manter só um lado)\tC",
+                             later(self.toggle_slice))
+        cut.setCheckable(True)
+        cut.setChecked(bool(self.st.slice))
+        menu.addSeparator()
+        for a in "xyz":
+            lado = "−" if a in self.st.flip else "+"
+            act = menu.addAction(f"Inverter lado {a.upper()} (mantido: {lado})",
+                                 later(self.flip_axis, a))
+            act.setEnabled(a in self.st.active)
+        menu.addAction("Inverter todos os lados\tF", later(self.flip_all))
+        menu.addSeparator()
+        menu.addAction("Centralizar gizmo no objeto", later(self.move_plane, 0))
+        pos = menu.addMenu("Mover plano para")
+        for i, label in enumerate(config.PLANES):
+            pos.addAction(label, later(self.move_plane, i))
+        steps = menu.addMenu(f"Passo de rotação ({config.step_label()})")
+        for v in (1, 5, 10, 15, 30, 45, 90, 0):
+            act = steps.addAction("Livre" if v == 0 else f"{v}°",
+                                  later(self.set_step, float(v)))
+            act.setCheckable(True)
+            act.setChecked(abs(config.rotation_step() - v) < 1e-6)
+        menu.addAction("Zerar rotação do gizmo\tR", later(self.reset_rotation))
+        menu.addSeparator()
+        menu.addAction("✔ Aplicar simetria (unir em geometria)\tEnter",
+                       later(self.apply))
+        menu.addAction("✖ Cancelar simetria (voltar ao original)\tEsc",
+                       later(self.cancel))
 
     def on_cancel(self, viewport) -> None:
         if self.drag is not None:
@@ -432,7 +593,7 @@ class SimetriaTool(Tool):
             self._rebuild()
             viewport.update()
             return
-        self._finish(viewport, apply=False, switch=True)
+        self.cancel(viewport)
 
     def status_clause(self) -> str:
         if not self.st:
@@ -442,7 +603,7 @@ class SimetriaTool(Tool):
         return (f"Simetria {eixos} · arraste PLANO = mover, ANEL = girar "
                 f"(passo {config.step_label()}, Shift livre) · X/Y/Z eixos · "
                 f"C corte ({corte}) · F inverte lado · R zera rotação · "
-                "ENTER aplica · ESC cancela")
+                "botão direito = opções · ENTER aplica · ESC cancela")
 
     # ---- desenho -----------------------------------------------------------------
     def draw_overlay(self, viewport, painter) -> None:

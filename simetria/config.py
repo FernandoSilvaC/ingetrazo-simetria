@@ -63,3 +63,29 @@ def step_label(v=None) -> str:
     if v <= 0:
         return "livre"
     return f"{v:g}°"
+
+
+#: Posição inicial do plano (janela «Simetria…»).
+PLANES = ("Centro", "Mínimo (−)", "Máximo (+)", "Origem do objeto")
+#: Lado que fica (o outro é o espelho).
+SIDES = ("Positivo (+)", "Negativo (−)")
+
+
+def plane_mode() -> int:
+    try:
+        v = int(_get("plane", 0))
+    except (TypeError, ValueError):
+        v = 0
+    return v if 0 <= v < len(PLANES) else 0
+
+
+def set_plane_mode(v: int) -> None:
+    _set("plane", int(v))
+
+
+def keep_positive() -> bool:
+    return _get("keep_pos", True)
+
+
+def set_keep_positive(v: bool) -> None:
+    _set("keep_pos", bool(v))

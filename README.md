@@ -30,6 +30,11 @@ você vê o resultado enquanto arrasta e gira o plano de simetria.
   - componentes, que viram um grupo independente sem alterar a definição
     original.
 - **Desfazer:** a operação inteira volta com um único **Ctrl+Z**.
+- **Botão direito no gizmo:** menu com eixos, corte, inverter lado por eixo,
+  centralizar, mover o plano, passo de rotação, aplicar e cancelar.
+- **Botões Aplicar e Cancelar** na barra, ativos enquanto o gizmo está aberto.
+- **Janela «Simetria…»:** eixos, posição inicial do plano (centro, mínimo,
+  máximo ou origem do objeto), corte e lado mantido.
 
 ### Barra de ferramentas
 
@@ -37,8 +42,11 @@ você vê o resultado enquanto arrasta e gira o plano de simetria.
 
 | Botão | Função |
 |---|---|
+| Simetria… (bolinhas coloridas) | Janela de opções: eixos, posição do plano, corte e lado |
 | X · Y · Z | Abre a simetria no eixo escolhido |
 | Anel amarelo | Abre a simetria com os últimos eixos usados |
+| Losango azul ✓ | **Aplicar**: une as metades numa geometria só (Enter) |
+| X vermelho | **Cancelar**: fecha o gizmo e devolve o original (Esc) |
 | Tesoura | Liga ou desliga o corte (manter só um lado) |
 | ↻ 5° | Passo de rotação, outro valor e o item *Sobre* |
 
@@ -59,10 +67,12 @@ sobre a seleção.
 | Valor exato | digite e tecle **Enter** (distância ao mover, graus ao girar) |
 | Ligar/desligar eixos | **X**, **Y**, **Z** |
 | Cortar (manter um lado) | **C** |
-| Trocar o lado mantido | **F** |
+| Trocar o lado mantido | **F** (todos) ou botão direito ▸ *Inverter lado X/Y/Z* |
 | Zerar a rotação | **R** |
-| Aplicar | **Enter** ou trocar de ferramenta |
-| Cancelar | **Esc** (durante um arrasto, desfaz só o arrasto) |
+| Centralizar / mover o plano | botão direito ▸ *Centralizar gizmo* ou *Mover plano para* |
+| Todas as opções | **botão direito** com o gizmo aberto |
+| Aplicar | **Enter**, botão **Aplicar** ou trocar de ferramenta |
+| Cancelar | **Esc** ou botão **Cancelar** (Esc durante um arrasto desfaz só o arrasto) |
 
 ### Instalação
 
@@ -133,6 +143,10 @@ and rotate the mirror plane and see the result as you go.
 - Works on loose geometry, groups and components. The result is never a
   component, so each side stays editable.
 - One **Ctrl+Z** undoes it all.
+- Right-click while the gizmo is open for every option (axes, slice, flip
+  per axis, center, move plane, rotation step, apply, cancel).
+- **Apply** and **Cancel** toolbar buttons, and a **Simetria…** options
+  dialog (axes, initial plane position, slice, kept side).
 
 **Keys while the gizmo is open**
 
@@ -144,6 +158,7 @@ and rotate the mirror plane and see the result as you go.
 | R | Reset rotation |
 | Enter | Apply |
 | Esc | Cancel |
+| Right-click | All options |
 
 **Install:** use **Extensions ▸ Manage extensions…**. Or download the zip from
 [Releases](../../releases/latest), unzip it into **Extensions ▸ Open
