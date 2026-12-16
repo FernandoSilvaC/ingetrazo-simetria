@@ -9,6 +9,10 @@
   R zera a rotação.
 * Botão direito: menu com tudo isso, inverter lado por eixo, centralizar
   e mover o plano para o mínimo/máximo, aplicar e cancelar.
+* A alinha o plano a uma face clicada; P faz o plano passar por um ponto
+  (vértice ou ponto de uma face).
+* O gizmo tem tamanho fixo na tela; com o corte ligado, uma seta em cada
+  plano mostra o lado que fica.
 * Enter aplica: as metades viram UMA geometria, com a costura soldada.
   Esc cancela e devolve o original. A barra também tem Aplicar/Cancelar.
 
@@ -35,6 +39,10 @@ HOVER = (255, 185, 0)
 RING_SEGS = 72
 RING_FACTOR = 1.5
 PICK_PX = 8.0
+#: Raio do anel na tela, em pixels (o gizmo não muda de tamanho com o zoom).
+RING_PX = 115.0
+#: Distância, em pixels, para o clique «grudar» num vértice.
+SNAP_PX = 12.0
 #: Acima disso, a prévia só é recalculada ao soltar o mouse.
 HEAVY_FACES = 4000
 
@@ -86,6 +94,65 @@ def _ray_plane(ro, rd, po, pn):
     return ro + rd * t
 
 
+def _newell(poly):
+    n = QVector3D(0, 0, 0)
+    k = len(poly)
+    for i in range(k):
+        a, b = poly[i], poly[(i + 1) % k]
+        n += QVector3D((a.y() - b.y()) * (a.z() + b.z()),
+                       (a.z() - b.z()) * (a.x() + b.x()),
+                       (a.x() - b.x()) * (a.y() + b.y()))
+    return n.normalized() if n.length() > 1e-12 else None
+
+
+def _ray_tri(ro, rd, a, b, c):
+    """Möller–Trumbore: distância ao longo do raio, ou None."""
+    e1, e2 = b - a, c - a
+    pv = QVector3D.crossProduct(rd, e2)
+    det = G.dot(e1, pv)
+    if abs(det) < 1e-12:
+        return None
+    inv = 1.0 / det
+    tv = ro - a
+    u = G.dot(tv, pv) * inv
+    if u < -1e-9 or u > 1 + 1e-9:
+        return None
+    qv = QVector3D.crossProduct(tv, e1)
+    v = G.dot(rd, qv) * inv
+    if v < -1e-9 or u + v > 1 + 1e-9:
+        return None
+    t = G.dot(e2, qv) * inv
+    return t if t > 1e-9 else None
+
+
+def _ray_poly(ro, rd, poly):
+    """Interseção do raio com um polígono (plano + ponto dentro), ou None."""
+    n = _newell(poly)
+    if n is None:
+        return None
+    hit = _ray_plane(ro, rd, poly[0], n)
+    if hit is None:
+        return None
+    # dentro? (projeta no plano dominante e testa par/ímpar)
+    ax = max(range(3), key=lambda i: abs((n.x(), n.y(), n.z())[i]))
+    def uv(p):
+        c = (p.x(), p.y(), p.z())
+        return [c[i] for i in range(3) if i != ax]
+    hx, hy = uv(hit)
+    pts = [uv(p) for p in poly]
+    inside = False
+    k = len(pts)
+    for i in range(k):
+        (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % k]
+        if (y1 > hy) != (y2 > hy):
+            xi = x1 + (hy - y1) * (x2 - x1) / (y2 - y1)
+            if xi > hx:
+                inside = not inside
+    if not inside:
+        return None
+    return (hit - ro).length(), hit, n
+
+
 def _seg_dist(px, py, a, b):
     ax, ay = a
     bx, by = b
@@ -114,6 +181,8 @@ class SimetriaTool(Tool):
         self._init_slice = slice_
         self._lo = self._hi = None
         self._obj_origin = None
+        self.pick_mode = None      # None | ("face", eixo) | ("point", None)
+        self.pick_hit = None       # (ponto, normal, polígono|None, vértice?)
         self.targets = None
         self.st = None
         self.sources = []
@@ -254,6 +323,36 @@ class SimetriaTool(Tool):
     def rubber_band_lines(self):
         return self._lines
 
+    # ---- tamanho fixo na tela -------------------------------------------------
+    def _fit_screen(self, viewport) -> None:
+        """Ajusta o tamanho do gizmo para o anel ter RING_PX na tela."""
+        if self.drag is not None or not self.st:
+            return
+        w2p = getattr(viewport, "_world_to_pixel", None)
+        ray = getattr(viewport, "_pixel_to_ray", None)
+        if w2p is None or ray is None:
+            return
+        o = self.st.origin
+        p0 = w2p(o)
+        if p0 is None:
+            return
+        _ro, rd = ray(*p0)
+        if rd is None:
+            return
+        u = QVector3D.crossProduct(rd, QVector3D(0, 0, 1))
+        if u.length() < 1e-6:
+            u = QVector3D.crossProduct(rd, QVector3D(1, 0, 0))
+        u.normalize()
+        # Mede com um passo do tamanho atual (evita erro numérico em
+        # cenas muito grandes ou muito pequenas).
+        step = max(self._size, 1e-6)
+        p1 = w2p(o + u * step)
+        if p1 is None:
+            return
+        px = math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / step
+        if px > 1e-9:
+            self._size = RING_PX / RING_FACTOR / px
+
     # ---- alças ------------------------------------------------------------------
     def _axes(self):
         return {a: QVector3D(v).normalized() for a, v in self.st.axes.items()}
@@ -315,6 +414,11 @@ class SimetriaTool(Tool):
     def on_screen_hover(self, viewport, pos) -> bool:
         if self._done or not self.st:
             return False
+        if self.pick_mode:
+            self.pick_hit = self._geometry_hit(viewport, pos.x(), pos.y())
+            viewport.update()
+            return True
+        self._fit_screen(viewport)
         h = self._pick(viewport, pos.x(), pos.y())
         if h != self.hover:
             self.hover = h
@@ -324,6 +428,10 @@ class SimetriaTool(Tool):
     def on_screen_press(self, viewport, pos) -> bool:
         if self._done or not self.st:
             return False
+        if self.pick_mode:
+            self._pick_click(viewport, pos.x(), pos.y())
+            return True
+        self._fit_screen(viewport)
         h = self._pick(viewport, pos.x(), pos.y())
         if h is None:
             return False
@@ -431,10 +539,11 @@ class SimetriaTool(Tool):
         return (text, self.st.origin)
 
     # ---- teclado ---------------------------------------------------------------
-    _KEYS = (Qt.Key_X, Qt.Key_Y, Qt.Key_Z, Qt.Key_C, Qt.Key_F, Qt.Key_R)
+    _KEYS = (Qt.Key_X, Qt.Key_Y, Qt.Key_Z, Qt.Key_C, Qt.Key_F, Qt.Key_R,
+             Qt.Key_A, Qt.Key_P)
 
     def claims_key(self, key, modifiers) -> bool:
-        """Toma X/Y/Z/C/F/R dos atalhos da janela enquanto o gizmo está
+        """Toma X/Y/Z/C/F/R/A/P dos atalhos da janela enquanto o gizmo está
         aberto (senão a letra trocaria de ferramenta) — exceto quando se
         está digitando um valor ("20cm")."""
         if self._done or not self.st or key not in self._KEYS:
@@ -465,6 +574,10 @@ class SimetriaTool(Tool):
             self.flip_all(viewport)
         elif key == Qt.Key_R:
             self.reset_rotation(viewport)
+        elif key == Qt.Key_A:
+            self.start_pick(viewport, "face", self.st.active[0])
+        elif key == Qt.Key_P:
+            self.start_pick(viewport, "point")
         else:
             return False
         return True
@@ -536,6 +649,142 @@ class SimetriaTool(Tool):
     def cancel(self, viewport) -> None:
         self._finish(viewport, apply=False, switch=True)
 
+    # ---- alinhar a uma face / passar por um ponto ---------------------------
+    def start_pick(self, viewport, kind: str, axis: str | None = None) -> None:
+        self.pick_mode = (kind, axis)
+        self.pick_hit = None
+        self.hover = None
+        if kind == "face":
+            viewport.flash_status(f"Clique numa face para alinhar o plano "
+                                  f"{axis.upper()} (Esc volta).", 4000)
+        else:
+            viewport.flash_status("Clique num vértice ou numa face: o plano "
+                                  "passa por ali (Esc volta).", 4000)
+        self.refresh_hint(viewport)
+        viewport.update()
+
+    def stop_pick(self, viewport) -> None:
+        self.pick_mode = None
+        self.pick_hit = None
+        self.refresh_hint(viewport)
+        viewport.update()
+
+    def _polys(self):
+        """Polígonos (em coordenadas do mundo) onde dá para clicar: os
+        originais (escondidos durante a prévia) e a prévia."""
+        for src in self.sources:
+            for outer, _h, _a in src.faces:
+                yield outer
+        for f in self._faces:
+            vs = getattr(f, "vertices", None)
+            if vs:
+                yield [QVector3D(p) for p in vs]
+
+    def _scene_face(self, viewport, x, y):
+        """Uma face do resto do modelo (fora da seleção), pelo viewport."""
+        fn = getattr(viewport, "pick_face_any", None)
+        if not callable(fn):
+            return None
+        try:
+            res = fn(x, y)
+        except Exception:  # noqa: BLE001
+            return None
+        face, group = res if isinstance(res, tuple) else (res, None)
+        if face is None:
+            return None
+        poly = [QVector3D(p) for p in getattr(face, "vertices", [])]
+        m = getattr(group, "xform", None) if group is not None else None
+        if m is not None:
+            poly = [m.map(p) for p in poly]
+        return poly or None
+
+    def _geometry_hit(self, viewport, x, y):
+        ray = getattr(viewport, "_pixel_to_ray", None)
+        if ray is None:
+            return None
+        ro, rd = ray(x, y)
+        if ro is None or rd is None:
+            return None
+        rd = rd.normalized()
+        best = None
+        polys = list(self._polys())
+        extra = self._scene_face(viewport, x, y)
+        if extra:
+            polys.append(extra)
+        for poly in polys:
+            if len(poly) < 3:
+                continue
+            r = _ray_poly(ro, rd, poly)
+            if r is not None and (best is None or r[0] < best[0]):
+                best = (r[0], r[1], r[2], poly)
+        if self.pick_mode and self.pick_mode[0] == "point":
+            w2p = getattr(viewport, "_world_to_pixel", None)
+            if w2p is not None:
+                near, nd = None, SNAP_PX
+                # Só vértices reais (a peça original e o resto do modelo):
+                # os da cópia espelhada mudam de lugar quando o plano anda.
+                cands = [p for src in self.sources
+                         for outer, _h, _a in src.faces for p in outer]
+                if extra:
+                    cands += extra
+                for src in self.sources:
+                    for a, b in src.edges:
+                        cands += [a, b]
+                for p in cands:
+                    sp = w2p(p)
+                    if sp is None:
+                        continue
+                    d = math.hypot(sp[0] - x, sp[1] - y)
+                    if d < nd:
+                        near, nd = p, d
+                if near is not None:
+                    return (QVector3D(near), None, None, True)
+        if best is None:
+            return None
+        _t, hit, n, poly = best
+        # normal virada para a câmera
+        if G.dot(n, rd) > 0:
+            n = -n
+        return (hit, n, poly, False)
+
+    def _pick_click(self, viewport, x, y) -> None:
+        hit = self._geometry_hit(viewport, x, y)
+        kind, axis = self.pick_mode
+        if hit is None:
+            viewport.flash_status("Simetria: nada aqui — clique numa face "
+                                  "ou num vértice (Esc volta).", 2500)
+            return
+        point, n, _poly, _vert = hit
+        if kind == "face":
+            if n is None:
+                viewport.flash_status("Simetria: clique numa face.", 2500)
+                return
+            cur = QVector3D(self.st.axes[axis]).normalized()
+            out = QVector3D(n)            # para fora da face (para a câmera)
+            if G.dot(cur, n) < 0:
+                n = -n
+            q = QQuaternion.rotationTo(cur, n)
+            self.st.axes = {a: q.rotatedVector(v)
+                            for a, v in self.st.axes.items()}
+            self.st.origin = QVector3D(point)
+            # Fica o lado de DENTRO da peça: a face vira o espelho e a cópia
+            # nasce do outro lado (senão o corte deixaria tudo vazio).
+            inward = G.dot(self.st.axes[axis], out) < 0
+            flip = self.st.flip.replace(axis, "")
+            if not inward:
+                flip = "".join(b for b in "xyz" if b in flip or b == axis)
+            self.st.flip = flip
+            msg = (f"Plano {axis.upper()} alinhado à face (espelha através "
+                   "dela; F ou botão direito troca o lado).")
+        else:
+            self.st.origin = QVector3D(point)
+            msg = "Plano passa pelo ponto."
+        self.last = None
+        self.pick_mode = None
+        self.pick_hit = None
+        viewport.flash_status(msg, 2500)
+        self._changed(viewport)
+
     # ---- menu do botão direito -------------------------------------------------
     def context_menu(self, viewport, global_pos) -> bool:
         """O menu da própria ferramenta (como o do gizmo no SketchUp)."""
@@ -569,6 +818,18 @@ class SimetriaTool(Tool):
             act.setEnabled(a in self.st.active)
         menu.addAction("Inverter todos os lados\tF", later(self.flip_all))
         menu.addSeparator()
+        if len(self.st.active) == 1:
+            a0 = self.st.active
+            menu.addAction(f"Alinhar plano {a0.upper()} a uma face…\tA",
+                           later(self.start_pick, "face", a0))
+        else:
+            al = menu.addMenu("Alinhar plano a uma face…")
+            for a in self.st.active:
+                al.addAction(f"Plano {a.upper()}" +
+                             ("\tA" if a == self.st.active[0] else ""),
+                             later(self.start_pick, "face", a))
+        menu.addAction("Passar plano por um ponto…\tP",
+                       later(self.start_pick, "point"))
         menu.addAction("Centralizar gizmo no objeto", later(self.move_plane, 0))
         pos = menu.addMenu("Mover plano para")
         for i, label in enumerate(config.PLANES):
@@ -587,6 +848,9 @@ class SimetriaTool(Tool):
                        later(self.cancel))
 
     def on_cancel(self, viewport) -> None:
+        if self.pick_mode:
+            self.stop_pick(viewport)
+            return
         if self.drag is not None:
             self.st = self.drag["st0"].copy()
             self.drag = None
@@ -598,11 +862,19 @@ class SimetriaTool(Tool):
     def status_clause(self) -> str:
         if not self.st:
             return ""
+        if self.pick_mode:
+            kind, axis = self.pick_mode
+            if kind == "face":
+                return (f"Simetria · clique numa FACE para alinhar o plano "
+                        f"{axis.upper()} · ESC volta")
+            return ("Simetria · clique num VÉRTICE ou numa face: o plano passa "
+                    "por ali · ESC volta")
         eixos = "".join(a.upper() for a in self.st.active)
         corte = "ligado" if self.st.slice else "desligado"
         return (f"Simetria {eixos} · arraste PLANO = mover, ANEL = girar "
                 f"(passo {config.step_label()}, Shift livre) · X/Y/Z eixos · "
                 f"C corte ({corte}) · F inverte lado · R zera rotação · "
+                "A alinha à face · P passa por ponto · "
                 "botão direito = opções · ENTER aplica · ESC cancela")
 
     # ---- desenho -----------------------------------------------------------------
@@ -612,6 +884,7 @@ class SimetriaTool(Tool):
         w2p = getattr(viewport, "_world_to_pixel", None)
         if w2p is None:
             return
+        self._fit_screen(viewport)
         cur = self.drag
         active_handle = (cur["type"], cur["axis_name"]) if cur else self.hover
 
@@ -655,8 +928,89 @@ class SimetriaTool(Tool):
             painter.drawEllipse(QPointF(*po), 4, 4)
             painter.setBrush(Qt.NoBrush)
 
+        if self.st.slice:
+            self._draw_keep_arrows(viewport, painter)
         if cur and cur["type"] == "ring":
             self._draw_ticks(viewport, painter, cur)
+        if self.pick_mode:
+            self._draw_pick(viewport, painter)
+
+    def _draw_keep_arrows(self, viewport, painter) -> None:
+        """Uma seta por plano ativo, apontando para o lado que FICA."""
+        w2p = viewport._world_to_pixel
+        ax = self._axes()
+        s = self._size
+        for a in self.st.active:
+            b, c = self._others(a)
+            base = self.st.origin + ax[b] * (s * 0.55) + ax[c] * (s * 0.55)
+            tip = base + self.st.keep_normal(a) * (s * 0.6)
+            p0, p1 = w2p(base), w2p(tip)
+            if p0 is None or p1 is None:
+                continue
+            dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+            ln = math.hypot(dx, dy)
+            r, g, b_ = COLORS[a]
+            col = QColor(r, g, b_)
+            pen = QPen(col, 4)
+            pen.setCapStyle(Qt.RoundCap)
+            painter.setPen(pen)
+            if ln < 6:          # seta de frente para a câmera: só um alvo
+                painter.setBrush(Qt.NoBrush)
+                painter.drawEllipse(QPointF(*p0), 6, 6)
+                painter.setBrush(col)
+                painter.drawEllipse(QPointF(*p0), 2.5, 2.5)
+                painter.setBrush(Qt.NoBrush)
+                continue
+            ux, uy = dx / ln, dy / ln
+            head = min(14.0, ln * 0.6)
+            back = (p1[0] - ux * head, p1[1] - uy * head)
+            painter.drawLine(QPointF(*p0), QPointF(*back))
+            painter.setPen(QPen(col.darker(130), 1))
+            painter.setBrush(col)
+            painter.drawPolygon(QPolygonF([
+                QPointF(*p1),
+                QPointF(back[0] - uy * head * 0.55, back[1] + ux * head * 0.55),
+                QPointF(back[0] + uy * head * 0.55, back[1] - ux * head * 0.55)]))
+            # rótulo com fundo claro, legível sobre os anéis
+            fm = painter.fontMetrics()
+            tw, th = fm.horizontalAdvance("fica"), fm.height()
+            tx, ty = p1[0] + 7, p1[1] + 4
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 210))
+            painter.drawRoundedRect(tx - 3, ty - fm.ascent() - 1,
+                                    tw + 6, th + 2, 3, 3)
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(col.darker(150), 1))
+            painter.drawText(QPointF(tx, ty), "fica")
+
+    def _draw_pick(self, viewport, painter) -> None:
+        hit = self.pick_hit
+        if hit is None:
+            return
+        w2p = viewport._world_to_pixel
+        point, n, poly, vert = hit
+        col = QColor(*HOVER)
+        if poly and not vert:
+            pts = [w2p(p) for p in poly]
+            if all(p is not None for p in pts):
+                painter.setPen(QPen(col, 3))
+                c = QColor(col)
+                c.setAlpha(70)
+                painter.setBrush(c)
+                painter.drawPolygon(QPolygonF([QPointF(*p) for p in pts]))
+                painter.setBrush(Qt.NoBrush)
+        pp = w2p(point)
+        if pp is None:
+            return
+        if n is not None and self.pick_mode and self.pick_mode[0] == "face":
+            tip = w2p(point + n * (self._size * 0.6))
+            if tip is not None:
+                painter.setPen(QPen(QColor(*COLORS[self.pick_mode[1]]), 3))
+                painter.drawLine(QPointF(*pp), QPointF(*tip))
+        painter.setPen(QPen(QColor(30, 30, 30), 1.5))
+        painter.setBrush(col if vert else QColor(255, 255, 255))
+        painter.drawEllipse(QPointF(*pp), 6 if vert else 4, 6 if vert else 4)
+        painter.setBrush(Qt.NoBrush)
 
     def _draw_ticks(self, viewport, painter, d) -> None:
         w2p = viewport._world_to_pixel

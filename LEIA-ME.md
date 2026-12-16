@@ -1,4 +1,4 @@
-# Simetria para IngeTrazo — v1.2.0
+# Simetria para IngeTrazo — v1.3.0
 
 Simetria ao vivo: o plano pode ser arrastado e girado em tempo real, e o
 resultado aparece na hora. Funciona em geometria solta, grupos e componentes.
@@ -28,6 +28,8 @@ inicial do plano (centro, mínimo, máximo, origem do objeto), corte e lado mant
 | Cortar (manter um lado) | **C** |
 | Trocar o lado mantido | **F** (todos) ou botão direito ▸ Inverter lado X/Y/Z |
 | Zerar rotação | **R** |
+| Alinhar o plano a uma face | **A** e clique na face (da peça ou do resto do modelo) |
+| Plano passando por um ponto | **P** e clique num vértice ou numa face |
 | Todas as opções | **botão direito** com o gizmo aberto |
 | Aplicar | **Enter**, botão **Aplicar** da barra ou trocar de ferramenta |
 | Cancelar | **Esc** ou botão **Cancelar** da barra (Esc durante um arrasto desfaz só o arrasto) |

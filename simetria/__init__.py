@@ -12,7 +12,8 @@ grupo. ESC cancela. Tudo é um único passo de desfazer.
 
 Com o gizmo aberto, o botão direito mostra as opções (eixos, corte,
 inverter lado por eixo, centralizar, passo, aplicar, cancelar) e a barra
-tem os botões Aplicar e Cancelar. «Simetria…» abre a janela de opções
+tem os botões Aplicar e Cancelar. A alinha o plano a uma face e P faz o
+plano passar por um ponto. «Simetria…» abre a janela de opções
 (eixos, posição inicial do plano, corte e lado mantido).
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ import logging
 from functools import partial
 from pathlib import Path
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 log = logging.getLogger("ingetrazo.plugins.simetria")
 _HERE = Path(__file__).resolve().parent
@@ -148,6 +149,7 @@ def _about(app) -> None:
         "Simetria ao vivo com gizmo.\n\n"
         "Arraste PLANO = mover · ANEL = girar (Shift = livre)\n"
         "X / Y / Z = eixos · C = corte · F = inverte lado · R = zera rotação\n"
+        "A = alinhar o plano a uma face · P = passar o plano por um ponto\n"
         "Botão direito no gizmo = todas as opções\n"
         "ENTER = aplicar · ESC = cancelar (ou os botões da barra)\n\n"
         f"Pasta: {_HERE}")

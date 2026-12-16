@@ -35,6 +35,15 @@ você vê o resultado enquanto arrasta e gira o plano de simetria.
 - **Botões Aplicar e Cancelar** na barra, ativos enquanto o gizmo está aberto.
 - **Janela «Simetria…»:** eixos, posição inicial do plano (centro, mínimo,
   máximo ou origem do objeto), corte e lado mantido.
+- **Alinhar a uma face (A):** clique numa face, da peça ou de qualquer
+  outra parte do modelo, e o plano fica paralelo a ela, passando pelo
+  ponto clicado, já espelhando a peça através da face. Ótimo para peças
+  inclinadas.
+- **Passar por um ponto (P):** clique num vértice (o clique gruda nele) ou
+  numa face, e o plano passa por ali sem mudar a rotação.
+- **Seta "fica":** com o corte ligado, cada plano mostra uma seta apontando
+  para o lado que é mantido.
+- **Gizmo do mesmo tamanho na tela**, com qualquer zoom.
 
 ### Barra de ferramentas
 
@@ -70,6 +79,8 @@ sobre a seleção.
 | Trocar o lado mantido | **F** (todos) ou botão direito ▸ *Inverter lado X/Y/Z* |
 | Zerar a rotação | **R** |
 | Centralizar / mover o plano | botão direito ▸ *Centralizar gizmo* ou *Mover plano para* |
+| Alinhar o plano a uma face | **A** e clique na face |
+| Plano passando por um ponto | **P** e clique no vértice ou na face |
 | Todas as opções | **botão direito** com o gizmo aberto |
 | Aplicar | **Enter**, botão **Aplicar** ou trocar de ferramenta |
 | Cancelar | **Esc** ou botão **Cancelar** (Esc durante um arrasto desfaz só o arrasto) |
@@ -147,6 +158,9 @@ and rotate the mirror plane and see the result as you go.
   per axis, center, move plane, rotation step, apply, cancel).
 - **Apply** and **Cancel** toolbar buttons, and a **Simetria…** options
   dialog (axes, initial plane position, slice, kept side).
+- Align the plane to any face (**A**) or move it through a vertex (**P**).
+- A "fica" arrow shows the kept side; the gizmo keeps the same size on
+  screen at any zoom.
 
 **Keys while the gizmo is open**
 
@@ -156,6 +170,8 @@ and rotate the mirror plane and see the result as you go.
 | C | Slice |
 | F | Flip the kept side |
 | R | Reset rotation |
+| A | Align the plane to a clicked face |
+| P | Move the plane through a clicked point |
 | Enter | Apply |
 | Esc | Cancel |
 | Right-click | All options |
